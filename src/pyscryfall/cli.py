@@ -152,12 +152,18 @@ def setup_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", "-o", help="Output file path")
     parser.add_argument("--output-format", choices=["txt", "json"], default="txt", help="Output format")
     parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
+    parser.add_argument("--gui", "-g", action="store_true", help="Open the graphical interface")
     parser.add_argument("--version", action="version", version="%(prog)s 1.0.0")
     return parser
 
 def main():
     parser = setup_parser()
     args = parser.parse_args()
+
+    if args.gui:
+        from .gui import launch_gui
+        launch_gui()
+        return
 
     # Interactive mode if no set provided
     if not args.set:

@@ -19,6 +19,7 @@ dependencies = [
 
 [project.scripts]
 pyscryfall = "pyscryfall.cli:main"
+pyscryfall-gui = "pyscryfall.gui:launch_gui"
 
 [project.optional-dependencies]
 dev = [
