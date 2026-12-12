@@ -8,6 +8,8 @@ sets with ease.
 This project is a refactored and improved version of the original `pyScryfall`
 script, now available as a proper Python package.
 
+![PyScryfall graphical interface](docs/screenshot.png)
+
 ## Features
 
 -   **Advanced Filtering**: Search by Set, Format, Color and Rarity.
@@ -26,7 +28,15 @@ script, now available as a proper Python package.
 
 ## Installation
 
-You can install PyScryfall directly from the source:
+From PyPI (the distribution is named `py-scryfall` because the `pyscryfall`
+name on PyPI belongs to an unrelated project; the commands and the import
+package are still `pyscryfall`):
+
+```bash
+pip install py-scryfall
+```
+
+Or directly from the source:
 
 ```bash
 git clone https://github.com/andreapede/pyScryfall.git
