@@ -244,5 +244,6 @@ pytest
 
 ## License
 
-Attribution-Only License.
+MIT — see [LICENSE](LICENSE).
+
 Original work by Andrea Pede. Refactored by Jules.
