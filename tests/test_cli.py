@@ -71,3 +71,14 @@ def test_main_json_output(MockClient, capsys):
     
     captured = capsys.readouterr()
     assert '"name": "Test Card"' in captured.out
+
+@patch('pyscryfall.cli.PyScryfallClient')
+def test_main_verbose_flag_passed_to_client(MockClient):
+    mock_instance = MockClient.return_value
+    mock_instance.search_cards.return_value = []
+
+    test_args = ["pyscryfall", "--set", "neo", "--verbose"]
+    with patch('sys.argv', test_args):
+        main()
+
+    MockClient.assert_called_once_with(verbose=True)

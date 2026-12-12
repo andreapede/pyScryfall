@@ -7,6 +7,7 @@ from typing import Dict, Any, List, Optional
 
 from .client import PyScryfallClient, ScryfallError
 from .models import Format, Rarity
+from .sets_cache import SetsCache
 
 def validate_colors(value: str) -> str:
     """Validate color string."""
@@ -44,13 +45,82 @@ def parse_rarity(value: str) -> Rarity:
         valid = ", ".join([r.value for r in Rarity])
         raise argparse.ArgumentTypeError(f"Invalid rarity: {value}. Valid: {valid}")
 
+def format_sets_table(sets: List[Dict]) -> str:
+    """Render a list of cached sets as an aligned text table."""
+    headers = ("CODE", "NAME", "YEAR", "TYPE", "CARDS")
+    rows = [
+        (s["code"].upper(), s["name"], str(s.get("year") or "?"),
+         s.get("type", ""), str(s.get("cards", 0)))
+        for s in sets
+    ]
+    widths = [max(len(str(r[i])) for r in [headers] + rows) for i in range(len(headers))]
+    lines = []
+    for row in [headers] + rows:
+        lines.append("  ".join(str(cell).ljust(widths[i])
+                               for i, cell in enumerate(row)).rstrip())
+    return "\n".join(lines)
+
+
+def load_sets_cache(verbose: bool = False) -> SetsCache:
+    """Load the local sets cache, refreshing it with a single API call.
+
+    Sets are only ever added to Scryfall, so the refresh just merges in new
+    entries. If the network is unavailable an existing cache is still used;
+    only when no cache exists at all is the error fatal.
+    """
+    cache = SetsCache()
+    had_cache = cache.load()
+    try:
+        cache.refresh(PyScryfallClient(verbose=verbose))
+        if verbose:
+            print(f"Sets cache updated: {len(cache)} sets "
+                  f"(last refresh: {cache.updated_at})", file=sys.stderr)
+    except ScryfallError as exc:
+        if not had_cache:
+            raise
+        print(f"Warning: using cached set list (" +
+              f"refresh failed: {exc})", file=sys.stderr)
+    return cache
+
+
+def list_sets(search_term: str = "", set_type: str = "", verbose: bool = False) -> None:
+    """Print the set catalogue (token sets are hidden unless requested)."""
+    cache = load_sets_cache(verbose=verbose)
+    if not set_type:
+        # Token sets are not useful for card searches; hide them by default.
+        sets = [s for s in cache.search(search_term) if s.get("type") != "token"]
+    else:
+        sets = cache.search(search_term, set_type)
+    if not sets:
+        print("No sets matched the given filters.", file=sys.stderr)
+        sys.exit(1)
+    print(format_sets_table(sets))
+    print(f"\n{len(sets)} sets shown (cache last updated: {cache.updated_at})")
+
+
 def get_interactive_input() -> Dict[str, Any]:
     """Get input parameters interactively."""
     print("\nWelcome to PyScryfall!")
     print("-" * 40)
 
     # Set
-    set_code = input("Enter set code (e.g., neo): ").strip()
+    set_code = input("Enter set code (e.g. neo), or 'list' to browse sets: ").strip()
+    while set_code.split(" ", 1)[0].lower() in ("list", "l", "?"):
+        # Show the cached catalogue, optionally filtered by the rest of the input.
+        filter_term = set_code.split(" ", 1)[1] if " " in set_code else ""
+        try:
+            cache = load_sets_cache()
+        except ScryfallError as exc:
+            print(f"Could not load the set list: {exc}")
+            set_code = input("Enter set code (e.g. neo), or 'list' to browse sets: ").strip()
+            continue
+        shown = [s for s in cache.search(filter_term) if s.get("type") != "token"][:30]
+        if shown:
+            print(format_sets_table(shown))
+            print("(showing 30 newest matches — refine with: list <term>)")
+        else:
+            print("No sets matched.")
+        set_code = input("Enter set code (e.g. neo), or 'list' to browse sets: ").strip()
 
     # Format
     print("\nAvailable formats:")
@@ -153,6 +223,12 @@ def setup_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output-format", choices=["txt", "json"], default="txt", help="Output format")
     parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
     parser.add_argument("--gui", "-g", action="store_true", help="Open the graphical interface")
+    parser.add_argument("--list-sets", action="store_true",
+                        help="List all Magic sets (code, name, year, type, cards) and exit")
+    parser.add_argument("--search", metavar="TERM", default="",
+                        help="With --list-sets: filter sets by name or code")
+    parser.add_argument("--type", dest="set_type", metavar="TYPE", default="",
+                        help="With --list-sets: filter by set type (e.g. commander, expansion, token)")
     parser.add_argument("--version", action="version", version="%(prog)s 1.0.0")
     return parser
 
@@ -163,6 +239,15 @@ def main():
     if args.gui:
         from .gui import launch_gui
         launch_gui()
+        return
+
+    if args.list_sets:
+        try:
+            list_sets(search_term=args.search, set_type=args.set_type,
+                      verbose=args.verbose)
+        except ScryfallError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            sys.exit(1)
         return
 
     # Interactive mode if no set provided

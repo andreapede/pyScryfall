@@ -14,6 +14,7 @@ class PyScryfallClient:
 
     BASE_URL = "https://api.scryfall.com"
     SEARCH_ENDPOINT = "/cards/search"
+    SETS_ENDPOINT = "/sets"
     DELAY = 0.1  # 100ms delay between requests
     # Scryfall requires a custom User-Agent identifying the application.
     USER_AGENT = "pyscryfall/1.0 (Python CLI/GUI client for the Scryfall API)"
@@ -27,8 +28,13 @@ class PyScryfallClient:
         """
         self.logger = logging.getLogger(__name__)
         if verbose:
-            logging.basicConfig(level=logging.DEBUG)
+            logging.basicConfig(
+                level=logging.DEBUG,
+                format="%(levelname)-7s %(message)s",
+            )
             self.logger.setLevel(logging.DEBUG)
+            # urllib3 connection-pool debug lines are pure noise for users.
+            logging.getLogger("urllib3").setLevel(logging.WARNING)
         else:
             self.logger.setLevel(logging.INFO)
 
@@ -89,6 +95,34 @@ class PyScryfallClient:
         }
 
         return self._fetch_all_pages(self.SEARCH_ENDPOINT, params)
+
+    def get_sets(self) -> List[Dict]:
+        """
+        Fetch the complete list of Magic sets from Scryfall.
+
+        The endpoint returns the whole catalogue in a single response
+        (no pagination). Used to build/refresh the local sets cache.
+
+        Returns:
+            A list of raw set dictionaries.
+        """
+        url = f"{self.BASE_URL}{self.SETS_ENDPOINT}"
+        self.logger.debug(f"Fetching sets catalogue from {url}...")
+        try:
+            response = requests.get(
+                url,
+                headers={"User-Agent": self.USER_AGENT},
+                timeout=30,
+            )
+        except requests.exceptions.RequestException as e:
+            raise ScryfallError(f"Network error: {e}")
+        if response.status_code != 200:
+            raise ScryfallError(
+                f"API Error ({response.status_code}): {response.reason}"
+            )
+        sets = response.json().get("data", [])
+        self.logger.info(f"Sets catalogue: fetched {len(sets)} sets.")
+        return sets
 
     def _fetch_all_pages(self, endpoint: str, initial_params: Dict) -> List[Dict]:
         """Helper to fetch all pages of a search query."""

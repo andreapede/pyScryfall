@@ -70,3 +70,39 @@ def test_api_error(client):
             client.search_cards(set_code="invalid")
         
         assert "Not Found" in str(excinfo.value)
+
+def test_verbose_mode_configuration():
+    """Verbose mode: DEBUG logs with a clean format, urllib3 silenced."""
+    import logging
+    root = logging.getLogger()
+    saved_handlers = root.handlers[:]
+    saved_level = root.level
+    saved_client = logging.getLogger("pyscryfall.client").level
+    saved_urllib3 = logging.getLogger("urllib3").level
+    try:
+        # Simulate a fresh CLI process: basicConfig is a no-op when the
+        # root logger already has handlers (pytest adds some).
+        root.handlers = []
+        PyScryfallClient(verbose=True)
+        assert logging.getLogger("pyscryfall.client").level == logging.DEBUG
+        assert logging.getLogger("urllib3").level == logging.WARNING
+        assert root.level == logging.DEBUG
+        # basicConfig installed exactly one handler with the clean format
+        assert len(root.handlers) == 1
+        formatter = root.handlers[0].formatter
+        assert formatter is not None and formatter._fmt == "%(levelname)-7s %(message)s"
+    finally:
+        root.handlers = saved_handlers
+        root.setLevel(saved_level)
+        logging.getLogger("pyscryfall.client").setLevel(saved_client)
+        logging.getLogger("urllib3").setLevel(saved_urllib3)
+
+def test_get_sets_logs_count(client, caplog):
+    import logging
+    with requests_mock.Mocker() as m:
+        m.get("https://api.scryfall.com/sets",
+              json={"data": [{"code": "neo"}, {"code": "sld"}]})
+        with caplog.at_level(logging.INFO, logger="pyscryfall.client"):
+            sets = client.get_sets()
+    assert len(sets) == 2
+    assert any("2 sets" in r.message for r in caplog.records)
