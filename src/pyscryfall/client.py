@@ -15,6 +15,8 @@ class PyScryfallClient:
     BASE_URL = "https://api.scryfall.com"
     SEARCH_ENDPOINT = "/cards/search"
     DELAY = 0.1  # 100ms delay between requests
+    # Scryfall requires a custom User-Agent identifying the application.
+    USER_AGENT = "pyscryfall/1.0 (Python CLI/GUI client for the Scryfall API)"
 
     def __init__(self, verbose: bool = False):
         """
@@ -108,7 +110,11 @@ class PyScryfallClient:
                 self.logger.debug(f"Fetching page {page}...")
                 
                 # Make request
-                response = requests.get(url, params=params)
+                response = requests.get(
+                    url,
+                    params=params,
+                    headers={"User-Agent": self.USER_AGENT},
+                )
                 
                 # Check for errors
                 if response.status_code != 200:
