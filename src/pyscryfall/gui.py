@@ -13,6 +13,8 @@ except ImportError:  # pragma: no cover
     tk = None  # type: ignore
 
 from .client import PyScryfallClient, ScryfallError
+from .i18n import (LANGUAGE_LABELS, _, get_language, resolve_language,
+                   save_language, set_language)
 from .models import Format, Rarity
 from .sets_cache import SetsCache
 
@@ -31,7 +33,8 @@ ORDER_OPTIONS = [
 ]
 
 COLUMNS = ("name", "mana_cost", "type_line", "rarity", "set", "usd")
-COLUMN_TITLES = ("Nome", "Costo", "Tipo", "Rarità", "Set", "Prezzo $")
+# English source strings used as i18n keys for the column headings.
+COLUMN_TITLE_KEYS = ("Name", "Mana cost", "Type", "Rarity", "Set", "Price $")
 COLUMN_WIDTHS = (220, 90, 220, 90, 70, 80)
 
 
@@ -61,7 +64,7 @@ class PyScryfallGUI:
 
     def __init__(self, root: "tk.Tk") -> None:
         self.root = root
-        self.root.title("PyScryfall — cerca carte da Scryfall")
+        self.root.title(_("PyScryfall — search cards from Scryfall"))
         self.root.geometry("1100x700")
         self.root.minsize(900, 560)
 
@@ -74,6 +77,9 @@ class PyScryfallGUI:
         self.last_params: Optional[dict] = None
         self._msg_queue: "queue.Queue" = queue.Queue()
         self._searching = False
+        # Zero-argument callables that re-render translatable text; run
+        # when the user switches language from the picker.
+        self._i18n_updaters: list = []
 
         # Sets catalogue: loaded from the local JSON cache and refreshed
         # with a single API call in the background at every startup.
@@ -86,7 +92,7 @@ class PyScryfallGUI:
         self._build_results()
 
         # Capture pyscryfall activity into the Debug tab: INFO-level lines
-        # always, DEBUG details when "Modalità verbose" is enabled.
+        # always, DEBUG details when verbose mode is enabled.
         py_logger = logging.getLogger("pyscryfall")
         py_logger.addHandler(_DebugLogHandler(self._msg_queue))
         py_logger.setLevel(logging.DEBUG)
@@ -95,23 +101,47 @@ class PyScryfallGUI:
 
     # ------------------------------------------------------------------ UI
 
+    def _l10n(self, widget, key: str, option: str = "text") -> None:
+        """Set a widget's text from a translatable key and register it for
+        live re-translation when the language changes."""
+        widget.configure(**{option: _(key)})
+        self._i18n_updaters.append(
+            lambda w=widget, k=key, o=option: w.configure(**{o: _(k)}))
+
     def _build_filters(self) -> None:
-        frame = ttk.LabelFrame(self.root, text="Filtri di ricerca", padding=10)
+        frame = ttk.LabelFrame(self.root, text="Search filters", padding=10)
+        self._l10n(frame, "Search filters")
         frame.pack(side=tk.LEFT, fill=tk.Y, padx=(10, 5), pady=10)
 
         row = 0
+        lang_label = ttk.Label(frame, text="Language:")
+        lang_label.grid(row=row, column=0, sticky="w")
+        self._l10n(lang_label, "Language:")
+        self.language_var = tk.StringVar(value=LANGUAGE_LABELS[get_language()])
+        lang_box = ttk.Combobox(frame, textvariable=self.language_var, width=14,
+                                state="readonly", values=list(LANGUAGE_LABELS.values()))
+        lang_box.grid(row=row, column=1, sticky="ew", pady=2)
+        lang_box.bind("<<ComboboxSelected>>", self._on_language_change)
+        row += 1
+
         self.set_var = tk.StringVar()
-        ttk.Label(frame, text="Set (es. neo):").grid(row=row, column=0, sticky="w")
+        set_label = ttk.Label(frame, text="Set (e.g. neo):")
+        set_label.grid(row=row, column=0, sticky="w")
+        self._l10n(set_label, "Set (e.g. neo):")
         set_entry_frame = ttk.Frame(frame)
         set_entry_frame.grid(row=row, column=1, sticky="ew", pady=2)
         ttk.Entry(set_entry_frame, textvariable=self.set_var, width=10).pack(
             side=tk.LEFT, fill=tk.X, expand=True)
-        ttk.Button(set_entry_frame, text="Sfoglia…", width=8,
-                   command=self._browse_sets).pack(side=tk.LEFT, padx=(4, 0))
+        browse_btn = ttk.Button(set_entry_frame, text="Browse…", width=8,
+                                command=self._browse_sets)
+        browse_btn.pack(side=tk.LEFT, padx=(4, 0))
+        self._l10n(browse_btn, "Browse…")
         row += 1
 
         self.format_var = tk.StringVar(value=Format.PAUPER.value)
-        ttk.Label(frame, text="Formato:").grid(row=row, column=0, sticky="w")
+        fmt_label = ttk.Label(frame, text="Format:")
+        fmt_label.grid(row=row, column=0, sticky="w")
+        self._l10n(fmt_label, "Format:")
         ttk.Combobox(
             frame, textvariable=self.format_var, width=14, state="readonly",
             values=[f.value for f in Format],
@@ -120,14 +150,18 @@ class PyScryfallGUI:
 
         self.rarity_var = tk.StringVar(value="")
         rarity_values = [""] + [r.value for r in Rarity]
-        ttk.Label(frame, text="Rarità (vuoto = tutte):").grid(row=row, column=0, sticky="w")
+        rarity_label = ttk.Label(frame, text="Rarity (empty = all):")
+        rarity_label.grid(row=row, column=0, sticky="w")
+        self._l10n(rarity_label, "Rarity (empty = all):")
         ttk.Combobox(
             frame, textvariable=self.rarity_var, width=14, state="readonly",
             values=rarity_values,
         ).grid(row=row, column=1, sticky="ew", pady=2)
         row += 1
 
-        ttk.Label(frame, text="Colori (vuoto = tutti):").grid(row=row, column=0, sticky="w")
+        colors_label = ttk.Label(frame, text="Colors (empty = all):")
+        colors_label.grid(row=row, column=0, sticky="w")
+        self._l10n(colors_label, "Colors (empty = all):")
         color_frame = ttk.Frame(frame)
         color_frame.grid(row=row, column=1, sticky="w", pady=2)
         self.color_vars = {}
@@ -139,13 +173,17 @@ class PyScryfallGUI:
         row += 1
 
         self.copies_var = tk.IntVar(value=0)
-        ttk.Label(frame, text="Copie per carta (0–4):").grid(row=row, column=0, sticky="w")
+        copies_label = ttk.Label(frame, text="Copies per card (0-4):")
+        copies_label.grid(row=row, column=0, sticky="w")
+        self._l10n(copies_label, "Copies per card (0-4):")
         ttk.Spinbox(frame, from_=0, to=4, textvariable=self.copies_var, width=4).grid(
             row=row, column=1, sticky="w", pady=2)
         row += 1
 
         self.unique_var = tk.StringVar(value="prints")
-        ttk.Label(frame, text="Unicità:").grid(row=row, column=0, sticky="w")
+        unique_label = ttk.Label(frame, text="Uniqueness:")
+        unique_label.grid(row=row, column=0, sticky="w")
+        self._l10n(unique_label, "Uniqueness:")
         ttk.Combobox(
             frame, textvariable=self.unique_var, width=14, state="readonly",
             values=UNIQUE_OPTIONS,
@@ -153,7 +191,9 @@ class PyScryfallGUI:
         row += 1
 
         self.order_var = tk.StringVar(value="name")
-        ttk.Label(frame, text="Ordina per:").grid(row=row, column=0, sticky="w")
+        order_label = ttk.Label(frame, text="Sort by:")
+        order_label.grid(row=row, column=0, sticky="w")
+        self._l10n(order_label, "Sort by:")
         ttk.Combobox(
             frame, textvariable=self.order_var, width=14, state="readonly",
             values=ORDER_OPTIONS,
@@ -161,11 +201,15 @@ class PyScryfallGUI:
         row += 1
 
         self.output_format_var = tk.StringVar(value="txt")
-        ttk.Label(frame, text="Formato output:").grid(row=row, column=0, sticky="w")
+        of_label = ttk.Label(frame, text="Output format:")
+        of_label.grid(row=row, column=0, sticky="w")
+        self._l10n(of_label, "Output format:")
         of_frame = ttk.Frame(frame)
         of_frame.grid(row=row, column=1, sticky="w", pady=2)
-        ttk.Radiobutton(of_frame, text="Testo (.txt)", variable=self.output_format_var,
-                        value="txt").grid(row=0, column=0)
+        txt_radio = ttk.Radiobutton(of_frame, text="Text (.txt)",
+                                    variable=self.output_format_var, value="txt")
+        txt_radio.grid(row=0, column=0)
+        self._l10n(txt_radio, "Text (.txt)")
         ttk.Radiobutton(of_frame, text="JSON", variable=self.output_format_var,
                         value="json").grid(row=0, column=1, padx=6)
         row += 1
@@ -174,16 +218,20 @@ class PyScryfallGUI:
         row += 1
 
         self.verbose_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(frame, text="Modalità verbose", variable=self.verbose_var).grid(
-            row=row, column=0, columnspan=2, sticky="w")
+        verbose_check = ttk.Checkbutton(frame, text="Verbose mode",
+                                        variable=self.verbose_var)
+        verbose_check.grid(row=row, column=0, columnspan=2, sticky="w")
+        self._l10n(verbose_check, "Verbose mode")
         row += 1
 
-        self.search_button = ttk.Button(frame, text="Cerca", command=self.on_search)
+        self.search_button = ttk.Button(frame, text="Search", command=self.on_search)
         self.search_button.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        self._l10n(self.search_button, "Search")
         row += 1
 
-        self.clear_button = ttk.Button(frame, text="Pulizza risultati", command=self.on_clear)
+        self.clear_button = ttk.Button(frame, text="Clear results", command=self.on_clear)
         self.clear_button.grid(row=row, column=0, columnspan=2, sticky="ew", pady=4)
+        self._l10n(self.clear_button, "Clear results")
 
         frame.columnconfigure(1, weight=1)
 
@@ -194,23 +242,30 @@ class PyScryfallGUI:
 
         # --- Tab 1: card results -------------------------------------
         results_tab = ttk.Frame(self.notebook)
-        self.notebook.add(results_tab, text="Risultati")
+        self.notebook.add(results_tab, text=_("Results"))
+        self._i18n_updaters.append(
+            lambda t=results_tab: self.notebook.tab(t, text=_("Results")))
 
         toolbar = ttk.Frame(results_tab)
         toolbar.pack(side=tk.TOP, fill=tk.X, pady=(0, 5))
-        self.save_button = ttk.Button(toolbar, text="Salva su file…", command=self.on_save)
+        self.save_button = ttk.Button(toolbar, text="Save to file…", command=self.on_save)
         self.save_button.pack(side=tk.LEFT)
-        self.copy_button = ttk.Button(toolbar, text="Copia negli appunti", command=self.on_copy)
+        self._l10n(self.save_button, "Save to file…")
+        self.copy_button = ttk.Button(toolbar, text="Copy to clipboard",
+                                      command=self.on_copy)
         self.copy_button.pack(side=tk.LEFT, padx=6)
-        self.count_label = ttk.Label(toolbar, text="0 carte")
+        self._l10n(self.copy_button, "Copy to clipboard")
+        self.count_label = ttk.Label(toolbar, text="")
         self.count_label.pack(side=tk.RIGHT)
+        self._i18n_updaters.append(self._update_count_label)
+        self._update_count_label()
 
         table_frame = ttk.Frame(results_tab)
         table_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         self.tree = ttk.Treeview(table_frame, columns=COLUMNS, show="headings")
-        for col, title, width in zip(COLUMNS, COLUMN_TITLES, COLUMN_WIDTHS):
-            self.tree.heading(col, text=title)
+        for col, key, width in zip(COLUMNS, COLUMN_TITLE_KEYS, COLUMN_WIDTHS):
+            self.tree.heading(col, text=_(key))
             self.tree.column(col, width=width, anchor="w")
 
         y_scroll = ttk.Scrollbar(table_frame, orient=tk.VERTICAL, command=self.tree.yview)
@@ -225,16 +280,22 @@ class PyScryfallGUI:
 
         # --- Tab 2: debug log ----------------------------------------
         debug_tab = ttk.Frame(self.notebook)
-        self.notebook.add(debug_tab, text="Debug")
+        self.notebook.add(debug_tab, text=_("Debug"))
+        self._i18n_updaters.append(
+            lambda t=debug_tab: self.notebook.tab(t, text=_("Debug")))
 
         debug_toolbar = ttk.Frame(debug_tab)
         debug_toolbar.pack(side=tk.TOP, fill=tk.X, pady=(0, 5))
-        ttk.Label(
+        debug_label = ttk.Label(
             debug_toolbar,
-            text="Log di attività — info sempre visibili, dettagli con «Modalità verbose»:",
-        ).pack(side=tk.LEFT)
-        ttk.Button(debug_toolbar, text="Pulisci", command=self._clear_debug).pack(
-            side=tk.RIGHT)
+            text="Activity log — info always visible, details with «Verbose mode»:")
+        debug_label.pack(side=tk.LEFT)
+        self._l10n(debug_label,
+                   "Activity log — info always visible, details with «Verbose mode»:")
+        clear_debug_btn = ttk.Button(debug_toolbar, text="Clear",
+                                     command=self._clear_debug)
+        clear_debug_btn.pack(side=tk.RIGHT)
+        self._l10n(clear_debug_btn, "Clear")
 
         text_frame = ttk.Frame(debug_tab)
         text_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
@@ -255,10 +316,10 @@ class PyScryfallGUI:
         text_frame.rowconfigure(0, weight=1)
         text_frame.columnconfigure(0, weight=1)
 
-        self._append_debug("Log di debug avviato.")
+        self._append_debug(_("Debug log started."))
 
     def _build_statusbar(self) -> None:
-        self.status_var = tk.StringVar(value="Pronto.")
+        self.status_var = tk.StringVar(value=_("Ready."))
         self.status_bar = ttk.Label(self.root, textvariable=self.status_var, anchor="w",
                                     relief=tk.SUNKEN, padding=(6, 3))
         self.status_bar.pack(side=tk.BOTTOM, fill=tk.X)
@@ -271,19 +332,19 @@ class PyScryfallGUI:
         had_cache = self.sets_cache.load()
         try:
             added = self.sets_cache.refresh(client)
-            message = f"Lista set aggiornata: {len(self.sets_cache)} set"
+            message = _("Set list updated: {n} sets").format(n=len(self.sets_cache))
             if added:
-                message += f" ({added} nuovi)"
+                message += _(" ({n} new)").format(n=added)
             self._msg_queue.put(("sets_ok", message, None))
         except ScryfallError as exc:
             if had_cache:
                 self._msg_queue.put(
                     ("sets_ok",
-                     f"Offline: uso la cache dei set ({len(self.sets_cache)} set, "
-                     f"refresh fallito: {exc})", None))
+                     _("Offline: using the set cache ({n} sets, refresh failed: {exc})")
+                     .format(n=len(self.sets_cache), exc=exc), None))
             else:
                 self._msg_queue.put(
-                    ("error", f"Impossibile caricare la lista dei set: {exc}", None))
+                    ("error", _("Could not load the set list: {exc}").format(exc=exc), None))
         finally:
             self._sets_ready.set()
 
@@ -291,30 +352,31 @@ class PyScryfallGUI:
         """Open a searchable browser for the sets catalogue."""
         if not self.sets_cache.sets:
             if not self._sets_ready.is_set():
-                messagebox.showinfo("PyScryfall",
-                                    "Lista set in caricamento, riprova tra un momento.")
+                messagebox.showinfo(
+                    "PyScryfall",
+                    _("Set list is loading, please try again in a moment."))
             else:
                 messagebox.showerror(
                     "PyScryfall",
-                    "Lista set non disponibile (cache vuota e aggiornamento fallito).")
+                    _("Set list unavailable (empty cache and refresh failed)."))
             return
 
         win = tk.Toplevel(self.root)
-        win.title("Sfoglia set")
+        win.title(_("Browse sets"))
         win.geometry("720x480")
         win.transient(self.root)
 
         top = ttk.Frame(win, padding=8)
         top.pack(side=tk.TOP, fill=tk.X)
-        ttk.Label(top, text="Filtra (nome o codice):").pack(side=tk.LEFT)
+        ttk.Label(top, text=_("Filter (name or code):")).pack(side=tk.LEFT)
         search_var = tk.StringVar()
         entry = ttk.Entry(top, textvariable=search_var, width=40)
         entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=6)
         entry.focus_set()
 
         columns = ("code", "name", "year", "type", "cards")
-        column_titles = {"code": "Code", "name": "Nome", "year": "Anno",
-                         "type": "Tipo", "cards": "Carte"}
+        column_titles = {"code": _("Code"), "name": _("Name"), "year": _("Year"),
+                         "type": _("Type"), "cards": _("Cards")}
         column_widths = {"code": 70, "name": 320, "year": 60,
                          "type": 110, "cards": 70}
         # Default sort: newest sets first.
@@ -377,7 +439,7 @@ class PyScryfallGUI:
         search_var.trace_add("write", populate)
         tree.bind("<Double-1>", choose)
         tree.bind("<Return>", choose)
-        ttk.Button(win, text="Seleziona", command=choose).pack(
+        ttk.Button(win, text=_("Select"), command=choose).pack(
             side=tk.BOTTOM, pady=(0, 8))
         refresh_headings()
         populate()
@@ -387,7 +449,7 @@ class PyScryfallGUI:
     def _collect_params(self) -> Optional[dict]:
         set_code = self.set_var.get().strip()
         if not set_code:
-            messagebox.showwarning("PyScryfall", "Inserisci un codice set (es. 'neo').")
+            messagebox.showwarning("PyScryfall", _("Enter a set code (e.g. 'neo')."))
             return None
 
         colors = "".join(code for code, var in self.color_vars.items() if var.get()) or None
@@ -396,12 +458,14 @@ class PyScryfallGUI:
         try:
             format_name = Format(self.format_var.get())
         except ValueError:
-            messagebox.showerror("PyScryfall", f"Formato non valido: {self.format_var.get()}")
+            messagebox.showerror(
+                "PyScryfall",
+                _("Invalid format: {value}").format(value=self.format_var.get()))
             return None
 
         copies = self.copies_var.get()
         if not 0 <= copies <= 4:
-            messagebox.showerror("PyScryfall", "Le copie devono essere comprese tra 0 e 4.")
+            messagebox.showerror("PyScryfall", _("Copies must be between 0 and 4."))
             return None
 
         return {
@@ -425,7 +489,7 @@ class PyScryfallGUI:
 
         self._searching = True
         self.search_button.configure(state=tk.DISABLED)
-        self.status_var.set("Ricerca in corso…")
+        self.status_var.set(_("Searching…"))
 
         thread = threading.Thread(target=self._search_worker, args=(params,), daemon=True)
         thread.start()
@@ -447,7 +511,8 @@ class PyScryfallGUI:
             self._msg_queue.put(("error", str(exc), None))
         except Exception as exc:  # pragma: no cover
             logging.getLogger("pyscryfall.gui").exception("Unexpected search error")
-            self._msg_queue.put(("error", f"Errore imprevisto: {exc}", None))
+            self._msg_queue.put(
+                ("error", _("Unexpected error: {message}").format(message=exc), None))
 
     def _poll_queue(self) -> None:
         try:
@@ -466,7 +531,7 @@ class PyScryfallGUI:
                 if kind == "ok":
                     self._show_cards(payload, params)
                 else:
-                    self.status_var.set(f"Errore: {payload}")
+                    self.status_var.set(_("Error: {message}").format(message=payload))
                     messagebox.showerror("PyScryfall", payload)
         except queue.Empty:
             pass
@@ -508,15 +573,40 @@ class PyScryfallGUI:
                     usd,
                 ),
             )
-        self.count_label.configure(text=f"{len(cards)} carte")
-        self.status_var.set(f"Trovate {len(cards)} carte per il set "
-                            f"{params['set_code'].upper()} ({params['format_name'].value}).")
+        self._update_count_label()
+        self.status_var.set(
+            _("Found {n} cards for set {set_code} ({format}).").format(
+                n=len(cards), set_code=params["set_code"].upper(),
+                format=params["format_name"].value))
+
+    def _update_count_label(self) -> None:
+        self.count_label.configure(text=_("{} cards").format(len(self.cards)))
 
     def on_clear(self) -> None:
         self.cards = []
         self.tree.delete(*self.tree.get_children())
-        self.count_label.configure(text="0 carte")
-        self.status_var.set("Risultati puliti.")
+        self._update_count_label()
+        self.status_var.set(_("Results cleared."))
+
+    def _retranslate(self) -> None:
+        """Re-render every translatable piece of text in the new language."""
+        for update in self._i18n_updaters:
+            update()
+        self.root.title(_("PyScryfall — search cards from Scryfall"))
+        for col, key in zip(COLUMNS, COLUMN_TITLE_KEYS):
+            self.tree.heading(col, text=_(key))
+        self._update_count_label()
+        self.status_var.set(_("Ready."))
+
+    def _on_language_change(self, event=None) -> None:
+        """Language picker changed: activate and persist the new language."""
+        endonym = self.language_var.get()
+        code = next((c for c, name in LANGUAGE_LABELS.items() if name == endonym), None)
+        if not code or code == get_language():
+            return
+        set_language(code)
+        save_language(code)
+        self._retranslate()
 
     def build_output(self) -> str:
         """Build the decklist / output content from current results."""
@@ -539,14 +629,14 @@ class PyScryfallGUI:
 
     def on_save(self) -> None:
         if not self.cards:
-            messagebox.showinfo("PyScryfall", "Nessun risultato da salvare.")
+            messagebox.showinfo("PyScryfall", _("No results to save."))
             return
         params = getattr(self, "last_params", None)
         ext = "json" if params and params.get("output_format") == "json" else "txt"
         path = filedialog.asksaveasfilename(
             defaultextension=f".{ext}",
-            filetypes=[("Testo", "*.txt"), ("JSON", "*.json")],
-            title="Salva risultati",
+            filetypes=[(_("Text"), "*.txt"), ("JSON", "*.json")],
+            title=_("Save results"),
         )
         if not path:
             return
@@ -555,23 +645,27 @@ class PyScryfallGUI:
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(self.build_output(), encoding="utf-8")
         except OSError as exc:
-            messagebox.showerror("PyScryfall", f"Impossibile salvare il file: {exc}")
+            messagebox.showerror("PyScryfall",
+                                 _("Could not save the file: {exc}").format(exc=exc))
             return
-        self.status_var.set(f"Salvato in {path}")
-        messagebox.showinfo("PyScryfall", f"Risultati salvati in:\n{path}")
+        self.status_var.set(_("Saved to {path}").format(path=path))
+        messagebox.showinfo("PyScryfall",
+                            _("Results saved to:\n{path}").format(path=path))
 
     def on_copy(self) -> None:
         if not self.cards:
             return
         self.root.clipboard_clear()
         self.root.clipboard_append(self.build_output())
-        self.status_var.set("Risultati copiati negli appunti.")
+        self.status_var.set(_("Results copied to clipboard."))
 
 
-def launch_gui() -> None:
+def launch_gui(language: Optional[str] = None) -> None:
     """Open the PyScryfall graphical interface."""
+    set_language(resolve_language(language))
     if tk is None:
-        raise RuntimeError("tkinter non disponibile: reinstalla Python con l'opzione tcl/tk.")
+        raise RuntimeError(_("tkinter not available: "
+                             "reinstall Python with the tcl/tk option."))
     logging.getLogger("pyscryfall.client").setLevel(logging.INFO)
     root = tk.Tk()
     try:

@@ -5,7 +5,9 @@ import json
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 
+from . import __version__
 from .client import PyScryfallClient, ScryfallError
+from .i18n import available_languages, _, resolve_language, set_language
 from .models import Format, Rarity
 from .sets_cache import SetsCache
 
@@ -16,7 +18,8 @@ def validate_colors(value: str) -> str:
         return ""
     value = value.lower()
     if not set(value).issubset(valid_colors):
-        raise argparse.ArgumentTypeError("Invalid colors. Use combinations of: w, u, b, r, g")
+        raise argparse.ArgumentTypeError(
+            _("Invalid colors. Use combinations of: w, u, b, r, g"))
     return value
 
 def validate_copies(value: str) -> int:
@@ -27,7 +30,8 @@ def validate_copies(value: str) -> int:
             return ivalue
         raise ValueError
     except ValueError:
-        raise argparse.ArgumentTypeError(f"{value} is not in range [0-4]")
+        raise argparse.ArgumentTypeError(
+            _("{value} is not in range [0-4]").format(value=value))
 
 def parse_format(value: str) -> Format:
     """Parse format case-insensitively."""
@@ -35,7 +39,8 @@ def parse_format(value: str) -> Format:
         return Format(value.lower())
     except ValueError:
         valid = ", ".join([f.value for f in Format])
-        raise argparse.ArgumentTypeError(f"Invalid format: {value}. Valid: {valid}")
+        raise argparse.ArgumentTypeError(
+            _("Invalid format: {value}. Valid: {valid}").format(value=value, valid=valid))
 
 def parse_rarity(value: str) -> Rarity:
     """Parse rarity case-insensitively."""
@@ -43,11 +48,12 @@ def parse_rarity(value: str) -> Rarity:
         return Rarity(value.lower())
     except ValueError:
         valid = ", ".join([r.value for r in Rarity])
-        raise argparse.ArgumentTypeError(f"Invalid rarity: {value}. Valid: {valid}")
+        raise argparse.ArgumentTypeError(
+            _("Invalid rarity: {value}. Valid: {valid}").format(value=value, valid=valid))
 
 def format_sets_table(sets: List[Dict]) -> str:
     """Render a list of cached sets as an aligned text table."""
-    headers = ("CODE", "NAME", "YEAR", "TYPE", "CARDS")
+    headers = (_("CODE"), _("NAME"), _("YEAR"), _("TYPE"), _("CARDS"))
     rows = [
         (s["code"].upper(), s["name"], str(s.get("year") or "?"),
          s.get("type", ""), str(s.get("cards", 0)))
@@ -73,13 +79,13 @@ def load_sets_cache(verbose: bool = False) -> SetsCache:
     try:
         cache.refresh(PyScryfallClient(verbose=verbose))
         if verbose:
-            print(f"Sets cache updated: {len(cache)} sets "
-                  f"(last refresh: {cache.updated_at})", file=sys.stderr)
+            print(_("Sets cache updated: {n} sets (last refresh: {ts})")
+                  .format(n=len(cache), ts=cache.updated_at), file=sys.stderr)
     except ScryfallError as exc:
         if not had_cache:
             raise
-        print(f"Warning: using cached set list (" +
-              f"refresh failed: {exc})", file=sys.stderr)
+        print(_("Warning: using cached set list (refresh failed: {exc})")
+              .format(exc=exc), file=sys.stderr)
     return cache
 
 
@@ -92,44 +98,45 @@ def list_sets(search_term: str = "", set_type: str = "", verbose: bool = False) 
     else:
         sets = cache.search(search_term, set_type)
     if not sets:
-        print("No sets matched the given filters.", file=sys.stderr)
+        print(_("No sets matched the given filters."), file=sys.stderr)
         sys.exit(1)
     print(format_sets_table(sets))
-    print(f"\n{len(sets)} sets shown (cache last updated: {cache.updated_at})")
+    print("\n" + _("{n} sets shown (cache last updated: {ts})")
+          .format(n=len(sets), ts=cache.updated_at))
 
 
 def get_interactive_input() -> Dict[str, Any]:
     """Get input parameters interactively."""
-    print("\nWelcome to PyScryfall!")
+    print("\n" + _("Welcome to PyScryfall!"))
     print("-" * 40)
 
     # Set
-    set_code = input("Enter set code (e.g. neo), or 'list' to browse sets: ").strip()
+    set_code = input(_("Enter set code (e.g. neo), or 'list' to browse sets: ")).strip()
     while set_code.split(" ", 1)[0].lower() in ("list", "l", "?"):
         # Show the cached catalogue, optionally filtered by the rest of the input.
         filter_term = set_code.split(" ", 1)[1] if " " in set_code else ""
         try:
             cache = load_sets_cache()
         except ScryfallError as exc:
-            print(f"Could not load the set list: {exc}")
-            set_code = input("Enter set code (e.g. neo), or 'list' to browse sets: ").strip()
+            print(_("Could not load the set list: {exc}").format(exc=exc))
+            set_code = input(_("Enter set code (e.g. neo), or 'list' to browse sets: ")).strip()
             continue
         shown = [s for s in cache.search(filter_term) if s.get("type") != "token"][:30]
         if shown:
             print(format_sets_table(shown))
-            print("(showing 30 newest matches — refine with: list <term>)")
+            print(_("(showing 30 newest matches — refine with: list <term>)"))
         else:
-            print("No sets matched.")
-        set_code = input("Enter set code (e.g. neo), or 'list' to browse sets: ").strip()
+            print(_("No sets matched."))
+        set_code = input(_("Enter set code (e.g. neo), or 'list' to browse sets: ")).strip()
 
     # Format
-    print("\nAvailable formats:")
+    print("\n" + _("Available formats:"))
     formats = list(Format)
     for i, fmt in enumerate(formats, 1):
         print(f"{i}. {fmt.value}")
     
     while True:
-        choice = input("\nSelect format number (default: pauper): ").strip()
+        choice = input("\n" + _("Select format number (default: pauper): ")).strip()
         if not choice:
             format_name = Format.PAUPER
             break
@@ -140,11 +147,11 @@ def get_interactive_input() -> Dict[str, Any]:
                 break
         except ValueError:
             pass
-        print("Please enter a valid format number.")
+        print(_("Please enter a valid format number."))
 
     # Copies
     while True:
-        choice = input("\nEnter number of copies (0-4, default: 0): ").strip()
+        choice = input("\n" + _("Enter number of copies (0-4, default: 0): ")).strip()
         if not choice:
             copies = 0
             break
@@ -156,7 +163,7 @@ def get_interactive_input() -> Dict[str, Any]:
 
     # Colors
     while True:
-        choice = input("\nEnter colors to filter (w,u,b,r,g or empty for all): ").strip()
+        choice = input("\n" + _("Enter colors to filter (w,u,b,r,g or empty for all): ")).strip()
         if not choice:
             colors = None
             break
@@ -168,14 +175,14 @@ def get_interactive_input() -> Dict[str, Any]:
 
     # Rarity
     # We didn't have interactive rarity in main.py, but let's add it as it's a new feature
-    print("\nAvailable rarities (optional):")
+    print("\n" + _("Available rarities (optional):"))
     rarities = list(Rarity)
     for i, rar in enumerate(rarities, 1):
         print(f"{i}. {rar.value}")
     
     rarity = None
     while True:
-        choice = input("\nSelect rarity number (empty for any): ").strip()
+        choice = input("\n" + _("Select rarity number (empty for any): ")).strip()
         if not choice:
             break
         try:
@@ -185,13 +192,13 @@ def get_interactive_input() -> Dict[str, Any]:
                 break
         except ValueError:
             pass
-        print("Please enter a valid rarity number.")
+        print(_("Please enter a valid rarity number."))
 
     # Output
-    output_path = input("\nEnter output file path (or empty for console only): ").strip()
+    output_path = input("\n" + _("Enter output file path (or empty for console only): ")).strip()
     
-    # Verbose
-    verbose = input("\nEnable verbose mode? (y/n, default: n): ").lower().startswith('y')
+    # Verbose (accept both "y" and the Italian "s" for sì)
+    verbose = input("\n" + _("Enable verbose mode? (y/n, default: n): ")).lower().startswith(("y", "s"))
 
     return {
         'set': set_code,
@@ -209,36 +216,59 @@ def get_interactive_input() -> Dict[str, Any]:
 
 def setup_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Fetch Magic: The Gathering cards from Scryfall API.",
+        description=_("Fetch Magic: The Gathering cards from Scryfall API."),
         epilog="Example: pyscryfall --set neo --format pauper --copies 4"
     )
-    parser.add_argument("--set", "-s", help="Set code (e.g., neo)")
-    parser.add_argument("--format", "-f", type=parse_format, help="Game format", default=Format.PAUPER)
-    parser.add_argument("--copies", "-c", type=validate_copies, default=0, help="Number of copies (0-4)")
-    parser.add_argument("--colors", "-col", type=validate_colors, help="Colors (wubrg)")
-    parser.add_argument("--rarity", "-r", type=parse_rarity, help="Card rarity")
-    parser.add_argument("--unique", default="prints", help="Unique strategy (cards, prints, etc.)")
-    parser.add_argument("--order", default="name", help="Sort order")
-    parser.add_argument("--output", "-o", help="Output file path")
-    parser.add_argument("--output-format", choices=["txt", "json"], default="txt", help="Output format")
-    parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose logging")
-    parser.add_argument("--gui", "-g", action="store_true", help="Open the graphical interface")
+    parser.add_argument("--set", "-s", help=_("Set code (e.g., neo)"))
+    parser.add_argument("--format", "-f", type=parse_format, help=_("Game format"), default=Format.PAUPER)
+    parser.add_argument("--copies", "-c", type=validate_copies, default=0, help=_("Number of copies (0-4)"))
+    parser.add_argument("--colors", "-col", type=validate_colors, help=_("Colors (wubrg)"))
+    parser.add_argument("--rarity", "-r", type=parse_rarity, help=_("Card rarity"))
+    parser.add_argument("--unique", default="prints", help=_("Unique strategy (cards, prints, etc.)"))
+    parser.add_argument("--order", default="name", help=_("Sort order"))
+    parser.add_argument("--output", "-o", help=_("Output file path"))
+    parser.add_argument("--output-format", choices=["txt", "json"], default="txt", help=_("Output format"))
+    parser.add_argument("--verbose", "-v", action="store_true", help=_("Enable verbose logging"))
+    parser.add_argument("--gui", "-g", action="store_true", help=_("Open the graphical interface"))
     parser.add_argument("--list-sets", action="store_true",
-                        help="List all Magic sets (code, name, year, type, cards) and exit")
+                        help=_("List all Magic sets (code, name, year, type, cards) and exit"))
     parser.add_argument("--search", metavar="TERM", default="",
-                        help="With --list-sets: filter sets by name or code")
+                        help=_("With --list-sets: filter sets by name or code"))
     parser.add_argument("--type", dest="set_type", metavar="TYPE", default="",
-                        help="With --list-sets: filter by set type (e.g. commander, expansion, token)")
-    parser.add_argument("--version", action="version", version="%(prog)s 1.0.0")
+                        help=_("With --list-sets: filter by set type (e.g. commander, expansion, token)"))
+    parser.add_argument("--lang", choices=list(available_languages()),
+                        help=_("Interface language (en, it)"))
+    parser.add_argument("--version", action="version", version="%(prog)s " + __version__)
     return parser
 
+def _preselect_language(argv: List[str]) -> None:
+    """Apply ``--lang`` before the parser is built, so that ``--help``
+    output is printed in the requested language too."""
+    for i, arg in enumerate(argv):
+        value = None
+        if arg in ("--lang",) and i + 1 < len(argv):
+            value = argv[i + 1]
+        elif arg.startswith("--lang="):
+            value = arg.split("=", 1)[1]
+        if value:
+            code = value.strip().lower()[:2]
+            if code in available_languages():
+                set_language(code)
+                return
+
 def main():
+    set_language(resolve_language())
+    _preselect_language(sys.argv[1:])
+
     parser = setup_parser()
     args = parser.parse_args()
 
+    if args.lang:
+        set_language(args.lang)
+
     if args.gui:
         from .gui import launch_gui
-        launch_gui()
+        launch_gui(args.lang)  # explicit --lang beats env/saved config
         return
 
     if args.list_sets:
@@ -246,7 +276,7 @@ def main():
             list_sets(search_term=args.search, set_type=args.set_type,
                       verbose=args.verbose)
         except ScryfallError as exc:
-            print(f"Error: {exc}", file=sys.stderr)
+            print(_("Error: {message}").format(message=exc), file=sys.stderr)
             sys.exit(1)
         return
 
@@ -281,7 +311,7 @@ def main():
 
         # Output logic
         if params['verbose']:
-            print(f"Found {len(cards)} cards.")
+            print(_("Found {n} cards.").format(n=len(cards)))
 
         if params['output_format'] == 'json':
             output_content = json.dumps(cards, indent=2)
@@ -305,13 +335,13 @@ def main():
             out_path = Path(params['output'])
             out_path.parent.mkdir(parents=True, exist_ok=True)
             out_path.write_text(output_content, encoding='utf-8')
-            print(f"Saved results to {out_path}")
+            print(_("Saved results to {path}").format(path=out_path))
 
     except ScryfallError as e:
-        print(f"Error: {e}", file=sys.stderr)
+        print(_("Error: {message}").format(message=e), file=sys.stderr)
         sys.exit(1)
     except Exception as e:
-        print(f"Unexpected error: {e}", file=sys.stderr)
+        print(_("Unexpected error: {message}").format(message=e), file=sys.stderr)
         sys.exit(1)
 
 if __name__ == "__main__":
