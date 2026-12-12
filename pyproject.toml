@@ -4,9 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 # NOTE: the "pyscryfall" name on PyPI belongs to an unrelated project, so the
-# distribution is published as "py-scryfall". The import package stays
+# distribution is published as "python-scryfall". The import package stays
 # "pyscryfall" and the commands stay "pyscryfall" / "pyscryfall-gui".
-name = "py-scryfall"
+name = "python-scryfall"
 version = "1.0.0"
 description = "Python CLI and GUI client for the Scryfall API: search MTG cards, browse 1000+ sets offline, build decklists."
 readme = "README.md"

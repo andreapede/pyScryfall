@@ -28,12 +28,12 @@ script, now available as a proper Python package.
 
 ## Installation
 
-From PyPI (the distribution is named `py-scryfall` because the `pyscryfall`
+From PyPI (the distribution is named `python-scryfall` because the `pyscryfall`
 name on PyPI belongs to an unrelated project; the commands and the import
 package are still `pyscryfall`):
 
 ```bash
-pip install py-scryfall
+pip install python-scryfall
 ```
 
 Or directly from the source:
