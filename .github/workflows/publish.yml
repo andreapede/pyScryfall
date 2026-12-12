@@ -10,7 +10,8 @@ permissions: {}
 jobs:
   build:
     name: Build distributions
-    runs-on: ubuntu-latest
+    # Pinned for reproducibility (ubuntu-latest will move to newer images)
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
