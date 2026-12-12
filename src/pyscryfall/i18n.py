@@ -232,6 +232,25 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
             "Risultati copiati negli appunti.",
         "tkinter not available: reinstall Python with the tcl/tk option.":
             "tkinter non disponibile: reinstalla Python con l'opzione tcl/tk.",
+        # ---- GUI: about / credits ------------------------------------
+        "Help":
+            "Aiuto",
+        "About PyScryfall…":
+            "Informazioni su PyScryfall…",
+        "About PyScryfall":
+            "Informazioni su PyScryfall",
+        "Credits & Disclaimer":
+            "Crediti e note legali",
+        "Card data and imagery provided by Scryfall (scryfall.com).":
+            "Dati e immagini delle carte forniti da Scryfall (scryfall.com).",
+        "Magic: The Gathering is a trademark of Wizards of the Coast LLC.":
+            "Magic: The Gathering è un marchio di Wizards of the Coast LLC.",
+        "PyScryfall is not produced by, or endorsed by, Scryfall or Wizards of the Coast.":
+            "PyScryfall non è prodotto né approvato da Scryfall o da Wizards of the Coast.",
+        "The MIT license covers the source code only; card data belongs to its respective owners.":
+            "La licenza MIT copre solo il codice sorgente; i dati delle carte appartengono ai rispettivi proprietari.",
+        "Close":
+            "Chiudi",
     },
 }
 

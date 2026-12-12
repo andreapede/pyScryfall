@@ -239,6 +239,17 @@ To run tests:
 pytest
 ```
 
+## Credits & Disclaimer
+
+PyScryfall is an **unofficial fan-made** tool that queries the
+[Scryfall API](https://scryfall.com/api) to browse Magic: The Gathering cards.
+
+- Card data and imagery provided by [Scryfall](https://scryfall.com).
+- **Magic: The Gathering** is a trademark of **Wizards of the Coast LLC**.
+- PyScryfall is not produced by, or endorsed by, Scryfall or Wizards of the Coast.
+- The MIT license covers the source code only; card data and all Magic: The
+  Gathering intellectual property belong to their respective owners.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

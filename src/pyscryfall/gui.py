@@ -12,6 +12,7 @@ try:
 except ImportError:  # pragma: no cover
     tk = None  # type: ignore
 
+from . import __version__
 from .client import PyScryfallClient, ScryfallError
 from .i18n import (LANGUAGE_LABELS, _, get_language, resolve_language,
                    save_language, set_language)
@@ -90,6 +91,7 @@ class PyScryfallGUI:
         self._build_statusbar()
         self._build_filters()
         self._build_results()
+        self._build_menu()
 
         # Capture pyscryfall activity into the Debug tab: INFO-level lines
         # always, DEBUG details when verbose mode is enabled.
@@ -323,6 +325,54 @@ class PyScryfallGUI:
         self.status_bar = ttk.Label(self.root, textvariable=self.status_var, anchor="w",
                                     relief=tk.SUNKEN, padding=(6, 3))
         self.status_bar.pack(side=tk.BOTTOM, fill=tk.X)
+
+    def _build_menu(self) -> None:
+        """Menu bar with the About / credits dialog."""
+        menubar = tk.Menu(self.root)
+        help_menu = tk.Menu(menubar, tearoff=0)
+        help_menu.add_command(label=_("About PyScryfall…"),
+                              command=self._show_about)
+        menubar.add_cascade(label=_("Help"), menu=help_menu)
+        self.root.config(menu=menubar)
+        # Re-translate the menu labels when the language changes.
+        self._i18n_updaters.append(
+            lambda m=menubar: m.entryconfigure(0, label=_("Help")))
+        self._i18n_updaters.append(
+            lambda h=help_menu: h.entryconfigure(0, label=_("About PyScryfall…")))
+
+    def _show_about(self) -> None:
+        """Show the version, credits and the legal disclaimer."""
+        win = tk.Toplevel(self.root)
+        win.title(_("About PyScryfall"))
+        win.transient(self.root)
+        win.resizable(False, False)
+        frame = ttk.Frame(win, padding=(18, 16))
+        frame.pack(fill=tk.BOTH, expand=True)
+        ttk.Label(frame, text=f"PyScryfall {__version__}",
+                  font=("TkDefaultFont", 12, "bold")).pack(anchor="w")
+        ttk.Label(frame, text=_("Credits & Disclaimer")).pack(
+            anchor="w", pady=(10, 4))
+        disclaimer = (
+            _("Card data and imagery provided by Scryfall (scryfall.com)."),
+            _("Magic: The Gathering is a trademark of Wizards of the Coast LLC."),
+            _("PyScryfall is not produced by, or endorsed by, "
+              "Scryfall or Wizards of the Coast."),
+            _("The MIT license covers the source code only; card data "
+              "belongs to its respective owners."),
+        )
+        for line in disclaimer:
+            ttk.Label(frame, text="• " + line, wraplength=440,
+                      justify=tk.LEFT).pack(anchor="w", pady=2)
+        ttk.Button(frame, text=_("Close"), command=win.destroy).pack(
+            anchor="e", pady=(14, 0))
+        win.update_idletasks()
+        # Centre the dialog over the main window.
+        self.root.update_idletasks()
+        x = self.root.winfo_rootx() + (
+            self.root.winfo_width() - win.winfo_width()) // 2
+        y = self.root.winfo_rooty() + (
+            self.root.winfo_height() - win.winfo_height()) // 2
+        win.geometry(f"+{max(x, 0)}+{max(y, 0)}")
 
     # ---------------------------------------------------------- sets cache
 
