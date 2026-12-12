@@ -5,9 +5,6 @@ PyScryfall is a Python wrapper, CLI tool and graphical interface for the
 Gathering players and developers search for cards, build decklists and filter
 sets with ease.
 
-This project is a refactored and improved version of the original `pyScryfall`
-script, now available as a proper Python package.
-
 ![PyScryfall graphical interface](docs/screenshot.png)
 
 ## Features
@@ -246,4 +243,4 @@ pytest
 
 MIT — see [LICENSE](LICENSE).
 
-Original work by Andrea Pede. Refactored by Jules.
+Original work by Andrea Pede.

@@ -11,8 +11,7 @@ version = "1.0.0"
 description = "Python CLI and GUI client for the Scryfall API: search MTG cards, browse 1000+ sets offline, build decklists."
 readme = "README.md"
 authors = [
-    {name = "Andrea Pede"},
-    {name = "Jules"}
+    {name = "Andrea Pede"}
 ]
 license = "MIT"
 license-files = ["LICENSE"]
