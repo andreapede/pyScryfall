@@ -1,5 +1,7 @@
 # PyScryfall
 
+[![AI-DECLARATION: copilot](https://img.shields.io/badge/%E4%B7%BC%20AI--DECLARATION-copilot-fee2e2?labelColor=fee2e2)](https://ai-declaration.md)
+
 PyScryfall is a Python wrapper, CLI tool and graphical interface for the
 [Scryfall API](https://scryfall.com/docs/api), designed to help Magic: The
 Gathering players and developers search for cards, build decklists and filter
