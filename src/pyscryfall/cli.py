@@ -10,6 +10,7 @@ from .client import PyScryfallClient, ScryfallError
 from .i18n import available_languages, _, resolve_language, set_language
 from .models import Format, Rarity
 from .sets_cache import SetsCache
+from .analysis import analyze_cards, format_analysis, cards_to_csv
 
 def validate_colors(value: str) -> str:
     """Validate color string."""
@@ -211,7 +212,8 @@ def get_interactive_input() -> Dict[str, Any]:
         # Defaults for others not in interactive mode yet
         'unique': 'prints',
         'order': 'name',
-        'output_format': 'txt'
+        'output_format': 'txt',
+        'analyze': False
     }
 
 def setup_parser() -> argparse.ArgumentParser:
@@ -227,7 +229,9 @@ def setup_parser() -> argparse.ArgumentParser:
     parser.add_argument("--unique", default="prints", help=_("Unique strategy (cards, prints, etc.)"))
     parser.add_argument("--order", default="name", help=_("Sort order"))
     parser.add_argument("--output", "-o", help=_("Output file path"))
-    parser.add_argument("--output-format", choices=["txt", "json"], default="txt", help=_("Output format"))
+    parser.add_argument("--output-format", choices=["txt", "json", "csv"], default="txt", help=_("Output format"))
+    parser.add_argument("--analyze", action="store_true",
+                        help=_("Show a list analysis (mana curve, rarity, lands and total prices)"))
     parser.add_argument("--verbose", "-v", action="store_true", help=_("Enable verbose logging"))
     parser.add_argument("--gui", "-g", action="store_true", help=_("Open the graphical interface"))
     parser.add_argument("--list-sets", action="store_true",
@@ -294,6 +298,7 @@ def main():
             'order': args.order,
             'output': args.output,
             'output_format': args.output_format,
+            'analyze': args.analyze,
             'verbose': args.verbose
         }
 
@@ -313,8 +318,14 @@ def main():
         if params['verbose']:
             print(_("Found {n} cards.").format(n=len(cards)))
 
+        if params.get('analyze'):
+            print(format_analysis(analyze_cards(cards)), file=sys.stderr)
+            print(file=sys.stderr)
+
         if params['output_format'] == 'json':
             output_content = json.dumps(cards, indent=2)
+        elif params['output_format'] == 'csv':
+            output_content = cards_to_csv(cards)
         else:
             # TXT Decklist format
             lines = []

@@ -251,6 +251,23 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
             "La licenza MIT copre solo il codice sorgente; i dati delle carte appartengono ai rispettivi proprietari.",
         "Close":
             "Chiudi",
+        # ---- List analysis & CSV export -------------------------------
+        "Show a list analysis (mana curve, rarity, lands and total prices)":
+            "Mostra un'analisi della lista (curva manna, rarità, terre e prezzi totali)",
+        "List analysis":
+            "Analisi della lista",
+        "Total cards: {n}":
+            "Carte totali: {n}",
+        "Lands: {n}":
+            "Terre: {n}",
+        "Mana curve:":
+            "Curva manna:",
+        "Rarities:":
+            "Rarità:",
+        "Prices (sum of listed cards):":
+            "Prezzi (somma delle carte elencate):",
+        "Average CMC: {v:.2f}":
+            "CMC medio: {v:.2f}",
     },
 }
 

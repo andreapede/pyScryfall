@@ -12,7 +12,8 @@ sets with ease.
 ## Features
 
 -   **Advanced Filtering**: Search by Set, Format, Color and Rarity.
--   **Flexible Output**: Generate decklists (TXT) or data exports (JSON).
+-   **Flexible Output**: Decklists (TXT), data exports (CSV or JSON) and a
+    built-in list analysis (mana curve, lands, rarities and total prices).
 -   **Interactive Mode**: Guided CLI if no arguments are provided.
 -   **Set Catalogue Browser**: Local JSON cache of all Magic sets with a
     searchable/sortable browser — no need to know set codes by heart.
@@ -90,6 +91,16 @@ pyscryfall --set neo --format pauper --copies 4 --output my_deck.txt
 pyscryfall --set neo --output-format json > neo_cards.json
 ```
 
+**Export Data to CSV (opens in any spreadsheet):**
+```bash
+pyscryfall --set neo --format pauper --output-format csv --output neo_deck.csv
+```
+
+**Analyze a Decklist (mana curve, lands, rarities and total prices):**
+```bash
+pyscryfall --set neo --format pauper --analyze
+```
+
 **Browse the Set Catalogue:**
 ```bash
 pyscryfall --list-sets                    # all sets (tokens hidden)
@@ -109,14 +120,15 @@ pyscryfall --lang it --list-sets --search kamigawa
 
 **Command Line Arguments:**
 -   `--set`, `-s`: Set code (e.g., `neo`). Use `--list-sets` to discover codes.
--   `--format`, `-f`: Format legality (e.g., `pauper`, `standard`, `commander`).
+-   `--format`, `-f`: Format legality (e.g., `pauper`, `standard`, `commander`). Default: `pauper`.
 -   `--colors`, `-col`: Colors (e.g., `wubrg`, `u`, `r`).
 -   `--rarity`, `-r`: Rarity (e.g., `common`, `rare`).
 -   `--copies`, `-c`: Number of copies to prefix (0-4).
 -   `--unique`: Unique strategy (`cards`, `prints`, `art`). Default: `prints`.
 -   `--order`: Sort order (`name`, `set`, etc.). Default: `name`.
 -   `--output`, `-o`: Output file path.
--   `--output-format`: Output format (`txt` or `json`).
+-   `--output-format`: Output format (`txt`, `json` or `csv`). Default: `txt`.
+-   `--analyze`: Show a list analysis (mana curve, lands, rarities and total prices).
 -   `--verbose`, `-v`: Enable verbose logging (request details, pagination, …).
 -   `--gui`, `-g`: Open the graphical interface.
 -   `--list-sets`: List all Magic sets (code, name, year, type, cards) and exit.
