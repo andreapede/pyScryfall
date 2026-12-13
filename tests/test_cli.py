@@ -61,9 +61,30 @@ def test_main_with_arguments(MockClient, capsys):
     assert "Test Card (NEO)" in captured.out
 
 @patch('pyscryfall.cli.PyScryfallClient')
+def test_main_text_output_uses_printed_name(MockClient, capsys):
+    mock_instance = MockClient.return_value
+    mock_instance.search_cards.return_value = [{
+        "name": "Agent Venom",
+        "printed_name": "Rhilex the Accursed",
+        "set": "om1",
+    }]
+
+    with patch('sys.argv', ["pyscryfall", "--set", "om1"]):
+        main()
+
+    captured = capsys.readouterr()
+    assert "Rhilex the Accursed (OM1)" in captured.out
+    assert "Agent Venom (OM1)" not in captured.out
+
+
+@patch('pyscryfall.cli.PyScryfallClient')
 def test_main_json_output(MockClient, capsys):
     mock_instance = MockClient.return_value
-    mock_instance.search_cards.return_value = [{"name": "Test Card", "set": "neo"}]
+    mock_instance.search_cards.return_value = [{
+        "name": "Test Card",
+        "printed_name": "Printed Test Card",
+        "set": "neo",
+    }]
 
     test_args = ["pyscryfall", "--set", "neo", "--output-format", "json"]
     with patch('sys.argv', test_args):
@@ -71,6 +92,7 @@ def test_main_json_output(MockClient, capsys):
     
     captured = capsys.readouterr()
     assert '"name": "Test Card"' in captured.out
+    assert '"printed_name": "Printed Test Card"' in captured.out
 
 @patch('pyscryfall.cli.PyScryfallClient')
 def test_main_verbose_flag_passed_to_client(MockClient):

@@ -55,6 +55,17 @@ def test_debug_log_handler_respects_logger_level():
         logger.handlers = []
 
 
+def test_build_output_uses_printed_name():
+    app = PyScryfallGUI.__new__(PyScryfallGUI)
+    app.cards = [{
+        "name": "Agent Venom",
+        "printed_name": "Rhilex the Accursed",
+        "set": "om1",
+    }]
+    app.last_params = {"copies": 0, "output_format": "txt"}
+    assert app.build_output() == "Rhilex the Accursed (OM1)"
+
+
 @pytest.fixture
 def hidden_root():
     """A Tk root that is never shown; skips when tkinter/display is absent."""

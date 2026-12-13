@@ -1,12 +1,30 @@
 import pytest
 import requests_mock
 import re
+from pyscryfall import __version__
 from pyscryfall.client import PyScryfallClient, ScryfallError
 from pyscryfall.models import Format, Rarity
 
 @pytest.fixture
 def client():
     return PyScryfallClient()
+
+
+def test_required_headers_on_search_and_sets(client):
+    with requests_mock.Mocker() as m:
+        m.get(re.compile("https://api.scryfall.com/cards/search"),
+              json={"data": [], "has_more": False})
+        m.get("https://api.scryfall.com/sets", json={"data": []})
+
+        client.search_cards(set_code="neo")
+        client.get_sets()
+
+        for request in m.request_history:
+            assert request.headers["Accept"] == "application/json"
+            assert request.headers["User-Agent"] == (
+                f"pyscryfall/{__version__} (Python CLI/GUI client for the Scryfall API)"
+            )
+
 
 def test_search_cards_query_construction(client):
     with requests_mock.Mocker() as m:
@@ -61,6 +79,8 @@ def test_search_cards_pagination(client):
         assert len(cards) == 2
         assert cards[0]['name'] == "Card 1"
         assert cards[1]['name'] == "Card 2"
+        assert all(request.headers["Accept"] == "application/json"
+                   for request in m.request_history)
 
 def test_api_error(client):
     with requests_mock.Mocker() as m:

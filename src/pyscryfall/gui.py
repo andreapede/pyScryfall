@@ -13,6 +13,7 @@ except ImportError:  # pragma: no cover
     tk = None  # type: ignore
 
 from . import __version__
+from .cards import display_name, display_type_line, preferred_price
 from .client import PyScryfallClient, ScryfallError
 from .i18n import (LANGUAGE_LABELS, _, get_language, resolve_language,
                    save_language, set_language)
@@ -618,14 +619,13 @@ class PyScryfallGUI:
         self.last_params = params
         self.tree.delete(*self.tree.get_children())
         for card in cards:
-            prices = card.get("prices") or {}
-            usd = prices.get("usd") or prices.get("usd_foil") or "-"
+            usd = preferred_price(card, "usd") or "-"
             self.tree.insert(
                 "", tk.END,
                 values=(
-                    card.get("name", "?"),
+                    display_name(card) or "?",
                     card.get("mana_cost") or "",
-                    card.get("type_line") or "",
+                    display_type_line(card),
                     card.get("rarity", "").capitalize(),
                     (card.get("set") or "").upper(),
                     usd,
@@ -677,7 +677,7 @@ class PyScryfallGUI:
 
         lines = []
         for card in self.cards:
-            name = card.get("name", "Unknown")
+            name = display_name(card) or "Unknown"
             set_name = (card.get("set") or "").upper()
             if copies > 0:
                 lines.append(f"{copies} {name} ({set_name})")

@@ -16,6 +16,7 @@ import io
 import re
 from typing import Any, Dict, List
 
+from .cards import display_name, display_type_line, preferred_price
 from .i18n import _
 
 #: Highest mana-curve bucket; anything at or above it is shown as "6+".
@@ -35,8 +36,8 @@ _LAND_RE = re.compile(r"\bland\b", re.IGNORECASE)
 
 
 def _price(card: Dict, field: str) -> float:
-    """Return *card*'s price for *field* as float, or 0.0 if missing/bad."""
-    value = (card.get("prices") or {}).get(field)
+    """Return *card*'s preferred price for *field*, or 0.0 if missing/bad."""
+    value = preferred_price(card, field)
     if not value:
         return 0.0
     try:
@@ -141,18 +142,17 @@ def cards_to_csv(cards: List[Dict]) -> str:
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(CSV_FIELDS)
     for card in cards:
-        prices = card.get("prices") or {}
         colors = card.get("colors") or []
         writer.writerow([
-            card.get("name", ""),
+            display_name(card),
             card.get("set", ""),
             card.get("mana_cost", "") or "",
             card.get("cmc", ""),
             card.get("rarity", ""),
             "/".join(colors),
-            card.get("type_line", ""),
-            prices.get("usd") or "",
-            prices.get("eur") or "",
-            prices.get("tix") or "",
+            display_type_line(card),
+            preferred_price(card, "usd") or "",
+            preferred_price(card, "eur") or "",
+            preferred_price(card, "tix") or "",
         ])
     return buffer.getvalue()

@@ -11,6 +11,7 @@ from .i18n import available_languages, _, resolve_language, set_language
 from .models import Format, Rarity
 from .sets_cache import SetsCache
 from .analysis import analyze_cards, format_analysis, cards_to_csv
+from .cards import display_name
 
 def validate_colors(value: str) -> str:
     """Validate color string."""
@@ -331,7 +332,7 @@ def main():
             lines = []
             for card in cards:
                 set_name = card.get('set', '').upper()
-                name = card.get('name', 'Unknown')
+                name = display_name(card) or 'Unknown'
                 if params['copies'] > 0:
                     lines.append(f"{params['copies']} {name} ({set_name})")
                 else:
