@@ -3,6 +3,7 @@ import time
 from typing import List, Dict, Optional, Union
 import requests
 
+from ._version import __version__
 from .models import Format, Rarity
 
 class ScryfallError(Exception):
@@ -16,8 +17,8 @@ class PyScryfallClient:
     SEARCH_ENDPOINT = "/cards/search"
     SETS_ENDPOINT = "/sets"
     DELAY = 0.1  # 100ms delay between requests
-    # Scryfall requires a custom User-Agent identifying the application.
-    USER_AGENT = "pyscryfall/1.0 (Python CLI/GUI client for the Scryfall API)"
+    USER_AGENT = f"pyscryfall/{__version__} (Python CLI/GUI client for the Scryfall API)"
+    HEADERS = {"User-Agent": USER_AGENT, "Accept": "application/json"}
 
     def __init__(self, verbose: bool = False):
         """
@@ -111,7 +112,7 @@ class PyScryfallClient:
         try:
             response = requests.get(
                 url,
-                headers={"User-Agent": self.USER_AGENT},
+                headers=self.HEADERS,
                 timeout=30,
             )
         except requests.exceptions.RequestException as e:
@@ -147,7 +148,7 @@ class PyScryfallClient:
                 response = requests.get(
                     url,
                     params=params,
-                    headers={"User-Agent": self.USER_AGENT},
+                    headers=self.HEADERS,
                 )
                 
                 # Check for errors

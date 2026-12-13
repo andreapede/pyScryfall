@@ -14,6 +14,10 @@ sets with ease.
 -   **Advanced Filtering**: Search by Set, Format, Color and Rarity.
 -   **Flexible Output**: Decklists (TXT), data exports (CSV or JSON) and a
     built-in list analysis (mana curve, lands, rarities and total prices).
+    Human-readable output prefers printed card names and type lines when
+    Scryfall provides them; JSON preserves the original API objects.
+-   **Finish-Aware Prices**: USD and EUR values fall back from nonfoil to foil,
+    etched and glossy prices, using one finish per card in displays and totals.
 -   **Interactive Mode**: Guided CLI if no arguments are provided.
 -   **Set Catalogue Browser**: Local JSON cache of all Magic sets with a
     searchable/sortable browser — no need to know set codes by heart.

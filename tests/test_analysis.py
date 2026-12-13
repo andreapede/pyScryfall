@@ -2,6 +2,8 @@
 import csv
 import io
 
+import pytest
+
 from pyscryfall.analysis import analyze_cards, format_analysis, cards_to_csv
 
 
@@ -48,6 +50,22 @@ def test_analyze_cards_prices():
     assert abs(stats["total_tix"] - 1.02) < 1e-9
 
 
+def test_analyze_cards_uses_one_fallback_price_per_card():
+    cards = [
+        {"prices": {"usd": "1.00", "usd_foil": "10.00",
+                    "eur": "1.00", "eur_foil": "10.00", "tix": "0.10"}},
+        {"prices": {"usd_foil": "2.00", "usd_etched": "20.00",
+                    "eur_foil": "2.00", "eur_etched": "20.00", "tix": "0.10"}},
+        {"prices": {"usd_etched": "3.00", "usd_glossy": "30.00",
+                    "eur_etched": "3.00", "eur_glossy": "30.00", "tix": "0.10"}},
+        {"prices": {"usd_glossy": "4.00", "eur_glossy": "4.00", "tix": "0.10"}},
+    ]
+    stats = analyze_cards(cards)
+    assert stats["total_usd"] == pytest.approx(10.00)
+    assert stats["total_eur"] == pytest.approx(10.00)
+    assert stats["total_tix"] == pytest.approx(0.40)
+
+
 def test_analyze_cards_avg_cmc():
     stats = analyze_cards(SAMPLE)
     # (1 + 0 + 2 + 2) / 4 = 1.25
@@ -87,6 +105,20 @@ def test_cards_to_csv_header_and_rows():
     # Forest has no prices -> empty strings
     forest = next(r for r in rows if r[0] == "Forest")
     assert forest[7] == "" and forest[8] == "" and forest[9] == ""
+
+
+def test_cards_to_csv_uses_printed_fields_and_fallback_prices():
+    card = {
+        "name": "Agent Venom",
+        "printed_name": "Rhilex the Accursed",
+        "type_line": "Legendary Creature — Symbiote Soldier Hero",
+        "printed_type_line": "Legendary Creature — Klyntar Soldier",
+        "prices": {"usd_etched": "3.00", "eur_foil": "2.00", "tix": "0.05"},
+    }
+    rows = list(csv.reader(io.StringIO(cards_to_csv([card]))))
+    assert rows[1][0] == "Rhilex the Accursed"
+    assert rows[1][6] == "Legendary Creature — Klyntar Soldier"
+    assert rows[1][7:10] == ["3.00", "2.00", "0.05"]
 
 
 def test_cards_to_csv_empty():
