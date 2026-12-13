@@ -114,7 +114,15 @@ class SetsCache:
                 added += 1
             self.sets[code] = entry
         self.updated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        self.save()
+        try:
+            self.save()
+        except OSError as exc:
+            # Persistence is best-effort. The catalogue has already been
+            # merged in memory, so browsing must keep working even when the
+            # cache cannot be written to disk (read-only folder, full disk,
+            # permission errors, ...).
+            logger.warning("Could not persist sets cache (%s); "
+                           "continuing with the in-memory catalogue.", exc)
         logger.info("Sets cache refreshed: %d sets total, %d new.",
                     len(self.sets), added)
         return added

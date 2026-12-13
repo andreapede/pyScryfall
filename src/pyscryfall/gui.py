@@ -394,7 +394,7 @@ class PyScryfallGUI:
                      .format(n=len(self.sets_cache), exc=exc), None))
             else:
                 self._msg_queue.put(
-                    ("error", _("Could not load the set list: {exc}").format(exc=exc), None))
+                    ("sets_error", _("Could not load the set list: {exc}").format(exc=exc), None))
         finally:
             self._sets_ready.set()
 
@@ -575,6 +575,14 @@ class PyScryfallGUI:
                 if kind == "sets_ok":
                     # Sets cache refresh finished: just update the status bar.
                     self.status_var.set(payload)
+                    continue
+                if kind == "sets_error":
+                    # The set catalogue failed to load and there is no cache.
+                    # Report it in the status bar, but do NOT touch the search
+                    # state: a card search may still be running in its own
+                    # worker thread, and resetting here would let the user
+                    # start overlapping searches that overwrite each other.
+                    self.status_var.set(_("Error: {message}").format(message=payload))
                     continue
                 self._searching = False
                 self.search_button.configure(state=tk.NORMAL)

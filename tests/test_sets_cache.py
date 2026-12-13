@@ -102,3 +102,21 @@ def test_search_filters(tmp_path):
     assert [s["code"] for s in cache.search(set_type="commander")] == ["cmr"]
     # Combined filters.
     assert cache.search("kamigawa", "expansion")[0]["code"] == "neo"
+
+
+def test_refresh_survives_save_failure(tmp_path, monkeypatch):
+    # A failing disk write (read-only folder, full disk, permissions, ...)
+    # must not make the catalogue unusable: the data is already merged in
+    # memory, so browsing keeps working even without a successful save.
+    cache = SetsCache(path=tmp_path / "sets.json")
+
+    def boom():
+        raise OSError("disk full")
+
+    monkeypatch.setattr(cache, "save", boom)
+    added = cache.refresh(FakeClient([
+        make_raw("neo", "Kamigawa: Neon Dynasty", "2022-02-18"),
+    ]))
+    assert added == 1
+    assert len(cache) == 1  # in-memory catalogue retained despite the save error
+    assert cache.get("neo")["cards"] == 100
