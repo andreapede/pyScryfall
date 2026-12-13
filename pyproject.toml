@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 # distribution is published as "python-scryfall". The import package stays
 # "pyscryfall" and the commands stay "pyscryfall" / "pyscryfall-gui".
 name = "python-scryfall"
-version = "1.0.5"
+dynamic = ["version"]
 description = "Python CLI and GUI client for the Scryfall API: search MTG cards, browse 1000+ sets offline, build decklists."
 readme = "README.md"
 authors = [
@@ -43,3 +43,8 @@ dev = [
     "pytest",
     "requests-mock",
 ]
+
+# Single source of truth for the version: the distribution version is read from
+# src/pyscryfall/_version.py, so a release only needs a bump in that one file.
+[tool.setuptools.dynamic]
+version = {attr = "pyscryfall._version.__version__"}
